@@ -1066,16 +1066,20 @@ int pim_rp_change(struct pim_instance *pim, pim_addr new_rp_addr,
 
 	pim_rp_check_interfaces(pim, rp_info);
 
-	/* Register new RP addr with Zebra NHT */
+	/* Register new RP addr with Zebra NHT. Never track ANY: it is never
+	 * deregistered (see above) and pim_rp_g() does not track it either.
+	 */
 	nht_p = rp_info->rp.rpf_addr;
-	if (PIM_DEBUG_PIM_NHT_RP)
-		zlog_debug("%s: NHT Register RP addr %pPA grp (%s:%u:%u)%pFX with Zebra ",
-			   __func__, &nht_p, PIM_DEBUG_VRF(pim->vrf), &rp_info->group);
+	if (!pim_addr_is_any(nht_p)) {
+		if (PIM_DEBUG_PIM_NHT_RP)
+			zlog_debug("%s: NHT Register RP addr %pPA grp (%s:%u:%u)%pFX with Zebra ",
+				   __func__, &nht_p, PIM_DEBUG_VRF(pim->vrf), &rp_info->group);
 
-	pim_nht_find_or_track(pim, nht_p, NULL, rp_info, NULL);
-	if (!pim_nht_lookup_ecmp(pim, &rp_info->rp.source_nexthop, nht_p, &rp_info->group, true,
-				 NULL))
-		result = PIM_RP_NO_PATH;
+		pim_nht_find_or_track(pim, nht_p, NULL, rp_info, NULL);
+		if (!pim_nht_lookup_ecmp(pim, &rp_info->rp.source_nexthop, nht_p, &rp_info->group,
+					 true, NULL))
+			result = PIM_RP_NO_PATH;
+	}
 
 	route_unlock_node(rn);
 
